@@ -1,0 +1,21 @@
+# Incremental log reader and watcher
+
+## Existing core contract
+
+`LogFileTailReader(filePath, completeLinesOnly:=True)` normalizes via Path.GetFullPath and rejects null/blank/invalid paths; a missing file is allowed. Position is a Long byte offset, never a character count. `ReadNewContent()` opens FileStream with FileAccess.Read and FileShare.ReadWrite Or FileShare.Delete, does not own the writer, reads actual returned byte counts, and closes the stream every call. Do not use File.ReadAllText on each notification or keep the source locked.
+
+Missing file resets Position to zero and returns empty. If current length < Position, restart from zero; otherwise read from Position. Read until requested available bytes or EOF. Skip UTF-8 BOM only at offset zero when all three bytes are present; retain an incomplete BOM/line for the next read. In default complete-line mode, consume only through the last LF, including CRLF as received. Leave trailing bytes pending without advancing the cursor, so a UTF-8 character split across writes remains intact. Do not normalize log line endings or discard blank lines. ASCII is a UTF-8 subset. `CompleteLinesOnly=False` currently returns available partial text; do not promise incremental decoder safety for split UTF-8/BOM in this mode. If changing it, add tests and explicitly define pending byte semantics.
+
+`Reset()` sets Position=0; `SeekToEnd()` intentionally skips existing bytes. Reading a missing or locked file must not lose already committed cursor state beyond the documented missing/truncation reset. The current reader uses replacement fallback for invalid UTF-8, not strict validation or general encoding detection. Do not claim UTF-16 support. Prefer bounded reads and persistent decoder/pending state if memory optimization is in scope, preserving exact ordering, BOM and byte-offset behavior. Do not reject or truncate real log files without clearly communicating any new limit.
+
+## FormMain orchestration
+
+TextBoxLogFilePath.TextChanged clears the previous displayed log and calls StartLogFileMonitoring. Stop old watcher first: disable events, dispose, clear watcher and reader. Empty path stops. Nonexistent parent directory must not construct FileSystemWatcher. A missing file with existing parent can be created later. Current watcher filters one file name, no subdirectories, LastWrite/Size/FileName, Changed/Created/Renamed and SynchronizingObject=Me. Enable notifications then read initial content immediately. Duplicate events are harmless through cursor tracking; do not assume one event per append. All control updates on UI thread.
+
+`ReadNewLogContent` checks reader and form disposal, catches transient IOException and leaves retry to a later event, then AppendText only nonempty content. TextChanged updates Open/Copy/Clear availability and ScrollToCaret. Clear Text clears display only; never truncate/delete the actual log or reset the reader to replay old content unless explicitly requested. Stop monitoring on FormClosed, and protect disposal/replacement paths if extending lifecycle. Preserve reading when writer holds read-compatible sharing.
+
+## Failure and performance boundaries
+
+FileSystemWatcher events may coalesce, be lost, arrive after disposal, or overflow. If handling rotation/retry, use a generation/identity check for stale callbacks, bounded retry/reconciliation, and serialize cursor commits; no infinite retry or blocking sleep in event handlers. Handle Deleted/Error and replacement identity when appropriate; length-only detection cannot detect all replacements (same/larger file or truncate/regrow between notifications). Test these as explicit enhancements, not existing guarantees.
+
+Large initial logs currently allocate one byte array and decoded text and append synchronously on the UI thread; repeated partial-line reads can re-read the entire suffix. Investigate bounded processing, responsive UI, batching and display limits only if requested. Do not silently drop bytes or advance past text that was not successfully presented. If adding async reads, use cancellation, per-reader generations and deterministic UI dispatch; do not let an old reader write into a newly selected log. Avoid unbounded queue growth and validate close/cancel/error paths. Test using generated temp files, never the owner's real logs.
