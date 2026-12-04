@@ -111,6 +111,13 @@ This work is distributed for educational purposes and without any profit motive.
 
 ------------------
 
+## 🏆 Credits
+
+This work relies on the following technologies, libraries or resources: 
+
+ - [SharpShell](https://github.com/dwmkerr/sharpshell) by Dave Kerr and contributors — Windows Shell extension framework whose logging facilities this application manages.
+ - [DebugView](https://learn.microsoft.com/en-us/sysinternals/downloads/debugview) by Mark Russinovich (Microsoft Sysinternals) — external debug-output viewer.
+
 ## ⚠️ Disclaimer
 
 This software and its associated repository are provided strictly on an "as is" basis, without warranties of any kind, whether express or implied. This includes, but is not limited to, any implied warranties of merchantability, reliability, or fitness for a particular purpose.
